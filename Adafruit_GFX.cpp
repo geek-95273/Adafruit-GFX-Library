@@ -395,18 +395,76 @@ void Adafruit_GFX::drawPentagram(int16_t x0, int16_t y0,
 	drawLine(xd, yd, xe, ye, color);
 }
 
-// Draw a ellipse outline
-void Adafruit_GFX::drawEllipse(int16_t x1, int16_t y1, int16_t x2, int16_t y2, int16_t a, uint16_t color) {
-    int16_t max_x = ((x1 > x2 ? x1 : x2) + a > 128 ? (x1 > x2 ? x1 : x2) + a : 128);
-    int16_t max_y = ((y1 > y2 ? y1 : y2) + a > 64 ? (y1 > y2 ? y1 : y2) + a : 64);
-    for (int16_t x = ((x1 > x2 ? x2 : x1) - a > 0 ? (x1 > x2 ? x2 : x1) - a : 0 ); x <= max_x; x++) {
-        for (int16_t y = ((y1 > y2 ? y2 : y1) - a > 0 ? (y1 > y2 ? y2 : y1) - a : 0); y <= max_y; y++) {
-            int32_t distance = sqrt((x - x1) * (x - x1) + (y - y1) * (y - y1)) + sqrt((x - x2) * (x - x2) + (y - y2) * (y - y2));
-            if (distance-a == a) {
-                writePixel(x, y, color);
-            }
+// Draw a ellipse outline using Midpoint Ellipse Algorithm
+void Adafruit_GFX::drawEllipse(int16_t x0, int16_t y0, int16_t rx, int16_t ry, uint16_t color) {
+    if (rx < 0 || ry < 0) return;
+    
+    // Special cases
+    if (rx == 0 && ry == 0) {
+        drawPixel(x0, y0, color);
+        return;
+    }
+    if (rx == 0) {
+        drawFastVLine(x0, y0 - ry, 2 * ry + 1, color);
+        return;
+    }
+    if (ry == 0) {
+        drawFastHLine(x0 - rx, y0, 2 * rx + 1, color);
+        return;
+    }
+    
+    startWrite();
+    
+    int32_t x = 0;
+    int32_t y = ry;
+    int32_t rx2 = rx * rx;
+    int32_t ry2 = ry * ry;
+    int32_t fx = 0;
+    int32_t fy = 2 * rx2 * y;
+    int32_t p;
+    
+    // Region 1
+    p = (int32_t)(ry2 - (rx2 * ry) + (0.25 * rx2));
+    while (fx < fy) {
+        writePixel(x0 + x, y0 + y, color);
+        writePixel(x0 - x, y0 + y, color);
+        writePixel(x0 + x, y0 - y, color);
+        writePixel(x0 - x, y0 - y, color);
+        
+        if (p < 0) {
+            x++;
+            fx += 2 * ry2;
+            p += fx + ry2;
+        } else {
+            x++;
+            y--;
+            fx += 2 * ry2;
+            fy -= 2 * rx2;
+            p += fx - fy + ry2;
         }
     }
+    
+    // Region 2
+    p = (int32_t)(ry2 * (x + 0.5) * (x + 0.5) + rx2 * (y - 1) * (y - 1) - rx2 * ry2);
+    while (y >= 0) {
+        writePixel(x0 + x, y0 + y, color);
+        writePixel(x0 - x, y0 + y, color);
+        writePixel(x0 + x, y0 - y, color);
+        writePixel(x0 - x, y0 - y, color);
+        
+        if (p > 0) {
+            y--;
+            fy -= 2 * rx2;
+            p += rx2 - fy;
+        } else {
+            x++;
+            y--;
+            fx += 2 * ry2;
+            fy -= 2 * rx2;
+            p += fx - fy + rx2;
+        }
+    }
+    
     endWrite();
 }
 
